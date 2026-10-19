@@ -1,4 +1,4 @@
-wmde-terminal = Terminal de WMDE
+wmde-terminal = Terminal
 new-terminal = Nueva terminal
 
 # Context Pages
@@ -109,7 +109,7 @@ split-vertical = Dividir vertical
 pane-toggle-maximize = Alternar maximizar
 menu-color-schemes = Esquemas de color...
 menu-settings = Configuración...
-menu-about = Acerca de la terminal de WMDE...
+menu-about = Acerca de la terminal...
 repository = Repositorio
 support = Apoyo
 clear-scrollback = Limpiar historial de desplazamiento

@@ -1,4 +1,4 @@
-wmde-terminal = WMDE Uçbirim
+wmde-terminal = Uçbirim
 new-terminal = Yeni uçbirim
 
 # Context Pages
@@ -104,7 +104,7 @@ split-vertical = Dikey böl
 pane-toggle-maximize = Tam ekrana geç
 menu-color-schemes = Renk şemaları...
 menu-settings = Ayarlar...
-menu-about = WMDE Uçbirim hakkında...
+menu-about = Uçbirim hakkında...
 repository = Depo
 support = Destek
 working-directory = Çalışma dizini

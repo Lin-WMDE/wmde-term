@@ -1,4 +1,4 @@
-wmde-terminal = WMDE Terminal
+wmde-terminal = Terminal
 new-terminal = Ny terminal
 settings = Innstillingar
 name = Namn

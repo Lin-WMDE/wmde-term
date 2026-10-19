@@ -1,4 +1,4 @@
-wmde-terminal = WMDEin pääte
+wmde-terminal = Pääte
 new-terminal = Uusi pääte
 
 # Context Pages
@@ -110,7 +110,7 @@ split-vertical = Halkaise näkymä pystysuunnassa
 pane-toggle-maximize = Suurenna tai palauta paneeli
 menu-color-schemes = Väriteemat…
 menu-settings = Asetukset…
-menu-about = Tietoa WMDEin päätteestä…
+menu-about = Tietoa päätteestä…
 comment = Pääte-emulaattori WMDE-työpöydälle
 keywords = Command;Shell;Terminal;CLI;Komento;Komentotulkki;Pääte;Terminaali;Komentorivi;
 replace = Korvaa

@@ -1,4 +1,4 @@
-wmde-terminal = WMDE टर्मिनल
+wmde-terminal = टर्मिनल
 new-terminal = नया टर्मिनल
 
 ## About
@@ -105,7 +105,7 @@ split-vertical = लंबवत विभाजन
 pane-toggle-maximize = अधिकतम करें
 menu-color-schemes = रंग योजनाएँ...
 menu-settings = सेटिंग्स..।
-menu-about = WMDE टर्मिनल के बारे में...
+menu-about = टर्मिनल के बारे में...
 repository = रिपॉजिटरी
 support = समर्थन
 cancel = रद्द करें

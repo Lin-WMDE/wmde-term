@@ -1,4 +1,4 @@
-wmde-terminal = Terminal WMDE
+wmde-terminal = Terminal
 comment = Emulador de terminal de escritorio WMDE
 keywords = Comando;Shell;Terminal;Consola;
 new-terminal = Nuevo terminal
@@ -111,6 +111,6 @@ split-vertical = División vertical
 pane-toggle-maximize = Cambiar maximización
 menu-color-schemes = Esquemas de color...
 menu-settings = Ajustes...
-menu-about = Sobre Terminal WMDE...
+menu-about = Sobre Terminal...
 repository = Repositorio
 support = Apoyo

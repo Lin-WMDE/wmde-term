@@ -1,4 +1,4 @@
-wmde-terminal = WMDE Terminal
+wmde-terminal = Terminal
 new-terminal = Novi terminal
 
 # Context Pages
@@ -104,6 +104,6 @@ split-vertical = Podeli vertikalno
 pane-toggle-maximize = Maksimizuj
 menu-color-schemes = Šeme boja...
 menu-settings = Podešavanja...
-menu-about = O WMDE Terminalu...
+menu-about = O Terminalu...
 repository = Repozitorijum
 support = Podrška

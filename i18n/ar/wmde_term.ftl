@@ -1,4 +1,4 @@
-wmde-terminal = طرفية WMDE
+wmde-terminal = طرفية
 comment = محاكي طرفي لسطح مكتب WMDE
 keywords = cli;طرفية;أوامر;صدفة;أمر;
 new-terminal = طرفية جديدة
@@ -112,7 +112,7 @@ split-vertical = اقسم عموديًا
 pane-toggle-maximize = بدِّل التكبير
 menu-color-schemes = مخططات الألوان...
 menu-settings = الإعدادات...
-menu-about = حول طرفية WMDE...
+menu-about = حول طرفية...
 passwords-title = كلمات السر
 add-password = أضف كلمة سر
 open-link = افتح الرابط

@@ -1,4 +1,4 @@
-wmde-terminal = WMDE 終端機
+wmde-terminal = 終端機
 new-terminal = 新建終端機
 
 # Context Pages
@@ -107,7 +107,7 @@ split-vertical = 垂直分割
 pane-toggle-maximize = 將窗格最大化或還原
 menu-color-schemes = 配色方案...
 menu-settings = 設定...
-menu-about = 關於 WMDE 終端機…
+menu-about = 關於終端機…
 cancel = 取消
 repository = 軟體庫
 support = 支援

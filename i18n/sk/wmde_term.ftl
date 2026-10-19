@@ -1,4 +1,4 @@
-wmde-terminal = Terminál WMDE
+wmde-terminal = Terminál
 comment = Emulátor terminálu pre pracovné prostredie WMDE
 keywords = Príkaz;Shell;Terminál;Konzola;
 new-terminal = Nový terminál
@@ -110,6 +110,6 @@ split-vertical = Rozdeliť vertikálne
 pane-toggle-maximize = Prepnúť maximalizáciu
 menu-color-schemes = Farebné schémy...
 menu-settings = Nastavenia...
-menu-about = O Termináli WMDE...
+menu-about = O Termináli...
 repository = Repozitár
 support = Podpora

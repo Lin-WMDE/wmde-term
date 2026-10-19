@@ -1,4 +1,4 @@
-wmde-terminal = WMDE Terminal
+wmde-terminal = Terminal
 new-terminal = Neues Terminal
 
 # Kontextseiten
@@ -108,7 +108,7 @@ split-vertical = Vertikal teilen
 pane-toggle-maximize = Bereich maximieren oder wiederherstellen
 menu-color-schemes = Farbschemen ...
 menu-settings = Einstellungen ...
-menu-about = Über WMDE Terminal ...
+menu-about = Über Terminal ...
 repository = Repositorium
 cancel = Abbrechen
 keyboard-shortcuts = Tastenkombinationen

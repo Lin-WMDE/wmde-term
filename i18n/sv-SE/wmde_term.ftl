@@ -1,4 +1,4 @@
-wmde-terminal = WMDE Terminal
+wmde-terminal = Terminal
 comment = Terminalemulator för skrivbordsmiljön WMDE
 keywords = Kommando;Skal;Terminal;CLI;Konsol;
 new-terminal = Ny terminal
@@ -114,7 +114,7 @@ pane-toggle-maximize = Maximera eller återställ fält
 clear-scrollback = Töm tillbakarullning
 menu-color-schemes = Färgscheman…
 menu-settings = Inställningar…
-menu-about = Om WMDE Terminal…
+menu-about = Om Terminal…
 repository = Källkod
 support = Support
 # Lösenordshanterare

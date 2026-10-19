@@ -938,7 +938,8 @@ impl App {
             .text(self.tab_model.active())
             .map(str::to_string);
         let window_title = match &tab_title {
-            Some(tab_title) => format!("{tab_title} — {}", fl!("wmde-terminal")),
+            // WMDE: "document - App", the separator every WMDE window title uses.
+            Some(tab_title) => format!("{tab_title} - {}", fl!("wmde-terminal")),
             None => fl!("wmde-terminal"),
         };
         // WMDE: the title-bar tab already carries this text, so the centre title would only
@@ -1887,8 +1888,10 @@ fn wmde_menubar_container() -> style::Container<'static> {
 
 // WMDE: Win11-style tabs - the active tab uses the menu-row color so it connects to the strip
 // below it, rounded only on top, no accent underline, neutral text. Shared by the title-bar
-// strip and the per-pane strip so a split window looks the same as a plain one.
-fn wmde_tab_style(in_pane: bool) -> style::SegmentedButton {
+// strip and the per-pane strip so a split window looks the same as a plain one. Without
+// focus the tabs take the muted tone the rest of the title bar dims to; the hovered tab stays
+// bright.
+fn wmde_tab_style(in_pane: bool, focused: bool) -> style::SegmentedButton {
     use cosmic::widget::segmented_button::{Appearance, ItemAppearance, ItemStatusAppearance};
     style::SegmentedButton::Custom(Box::new(move |theme| {
         let cosmic = theme.cosmic();
@@ -1896,6 +1899,11 @@ fn wmde_tab_style(in_pane: bool) -> style::SegmentedButton {
         let top_round = iced::border::Radius::from([rad[0], rad[1], 0.0, 0.0]);
         let body = wmde_menubar(theme);
         let on = Color::from(cosmic.background(theme.transparent).on);
+        let ink = if focused {
+            on
+        } else {
+            cosmic::widget::header_unfocused_color(theme)
+        };
         // WMDE: nudge the fill towards the text colour - lighter in a dark theme, darker in a
         // light one. A translucent copy of the fill would have made the ACTIVE tab look weaker
         // under the cursor, because libcosmic draws the hover appearance instead of the active
@@ -1921,7 +1929,7 @@ fn wmde_tab_style(in_pane: bool) -> style::SegmentedButton {
             first: item(top_round),
             middle: item(top_round),
             last: item(top_round),
-            text_color: on,
+            text_color: ink,
         };
         Appearance {
             background: None,
@@ -1937,7 +1945,11 @@ fn wmde_tab_style(in_pane: bool) -> style::SegmentedButton {
                 background: None,
                 // WMDE: dim the same ink rather than switch to component.on, which is DARKER
                 // than background.on in the light palette and inverted the emphasis there.
-                text_color: Color { a: 0.65, ..on },
+                text_color: if focused {
+                    Color { a: 0.65, ..on }
+                } else {
+                    ink
+                },
                 ..active
             },
             hover: ItemStatusAppearance {
@@ -3511,6 +3523,7 @@ impl Application for App {
             return Vec::new();
         }
         let cosmic_theme::Spacing { space_xxs, .. } = self.core().system_theme().cosmic().spacing;
+        let focused = self.core().main_window_focused();
         // WMDE: the "+" follows the tabs, and the tab strip is capped so that it can never
         // take the button's width. `responsive` hands us the room the header has left, which
         // is the only place that number is known. Once the tabs fill the bar the strip
@@ -3524,7 +3537,7 @@ impl Application for App {
                         widget::tab_bar::horizontal(&self.tab_model)
                             .button_height(32)
                             .button_spacing(space_xxs)
-                            .style(wmde_tab_style(false))
+                            .style(wmde_tab_style(false, focused))
                             .enable_tab_drag(String::from("x-wmde-term/tab"))
                             .on_reorder(Message::ReorderTab)
                             .tab_drag_threshold(25.)
@@ -3760,7 +3773,8 @@ impl Application for App {
         if !self.core.window.show_headerbar {
             // WMDE: no title bar to hold the tabs, so the strip moves to the top of the body -
             // otherwise this mode would have no way to see or switch tabs with the mouse. It
-            // keeps the underline here: there is no menu row beneath it to merge into.
+            // keeps the underline here: there is no menu row beneath it to merge into. Being
+            // no title bar, it does not dim with the window's focus either.
             if self.tab_model.iter().count() < 2 {
                 // A single tab needs no strip; the mode is meant to be a bare terminal.
                 return pane_grid.into();
@@ -3770,7 +3784,7 @@ impl Application for App {
                     widget::tab_bar::horizontal(&self.tab_model)
                         .button_height(32)
                         .button_spacing(space_xxs)
-                        .style(wmde_tab_style(true))
+                        .style(wmde_tab_style(true, true))
                         .enable_tab_drag(String::from("x-wmde-term/tab"))
                         .on_reorder(Message::ReorderTab)
                         .tab_drag_threshold(25.)

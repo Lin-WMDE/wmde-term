@@ -1,4 +1,4 @@
-wmde-terminal = WMDE 终端
+wmde-terminal = 终端
 new-terminal = 新建终端
 
 # Context Pages
@@ -108,7 +108,7 @@ split-vertical = 垂直分割
 pane-toggle-maximize = 将窗格最大化或还原
 menu-color-schemes = 配色方案…
 menu-settings = 设置…
-menu-about = 关于 WMDE 终端…
+menu-about = 关于终端…
 repository = 仓库
 support = 支持
 open-link = 打开链接

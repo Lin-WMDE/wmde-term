@@ -1,4 +1,4 @@
-wmde-terminal = Термінал WMDE
+wmde-terminal = Термінал
 new-terminal = Новий термінал
 
 # Context Pages
@@ -11,7 +11,7 @@ new-terminal = Новий термінал
 
 color-schemes = Кольорові схеми
 rename = Перейменувати
-export = Експорт
+export = Експортувати
 delete = Видалити
 color-scheme-actions = Дії зі схемою
 import = Імпортувати
@@ -110,7 +110,7 @@ split-vertical = Розділити вертикально
 pane-toggle-maximize = Розгорнути або відновити панель
 menu-color-schemes = Кольорові схеми...
 menu-settings = Налаштування...
-menu-about = Про Термінал WMDE...
+menu-about = Про Термінал...
 repository = Сховище
 support = Підтримка
 clear-scrollback = Очистити прокрутку

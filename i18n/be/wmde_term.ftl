@@ -1,4 +1,4 @@
-wmde-terminal = Тэрмінал WMDE
+wmde-terminal = Тэрмінал
 new-terminal = Новы тэрмінал
 
 # Context Pages
@@ -107,7 +107,7 @@ split-vertical = Падзяліць па вертыкалі
 pane-toggle-maximize = Пераключыць разгорнутасць
 menu-color-schemes = Колеравыя схемы...
 menu-settings = Налады...
-menu-about = Пра Тэрмінал WMDE...
+menu-about = Пра Тэрмінал...
 repository = Рэпазіторый
 support = Падтрымка
 cancel = Скасаваць

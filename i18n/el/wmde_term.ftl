@@ -1,4 +1,4 @@
-wmde-terminal = Τερματικό WMDE
+wmde-terminal = Τερματικό
 new-terminal = Νέο τερματικό
 
 # Context Pages
@@ -110,7 +110,7 @@ split-vertical = Κάθετος διαχωρισμός
 pane-toggle-maximize = Μεγιστοποίηση ή επαναφορά προβολής
 menu-color-schemes = Χρωματικοί συνδυασμοί...
 menu-settings = Ρυθμίσεις...
-menu-about = Σχετικά με το Τερματικό WMDE...
+menu-about = Σχετικά με το Τερματικό...
 repository = Αποθετήριο
 support = Υποστήριξη
 cancel = Ακύρωση

@@ -1,4 +1,4 @@
-wmde-terminal = Терминал на WMDE
+wmde-terminal = Терминал
 new-terminal = Нов терминал
 
 # Context Pages
@@ -108,7 +108,7 @@ split-vertical = Разделяне на изгледа вертикално
 pane-toggle-maximize = Превключване на максимизирането
 menu-color-schemes = Цветови схеми...
 menu-settings = Настройки...
-menu-about = Относно „Терминал на WMDE“...
+menu-about = Относно „Терминал“...
 repository = Хранилище
 support = Поддръжка
 open-link = Отваряне на връзката

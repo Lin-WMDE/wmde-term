@@ -1,4 +1,4 @@
-wmde-terminal = WMDE Terminal
+wmde-terminal = Terminal
 new-terminal = Nieuwe terminal
 
 # Context Pages
@@ -108,7 +108,7 @@ split-vertical = Verticaal splitsen
 pane-toggle-maximize = Gemaximaliseerd
 menu-color-schemes = Kleurenpaletten…
 menu-settings = Instellingen…
-menu-about = Over WMDE Terminal…
+menu-about = Over Terminal…
 support = Ondersteuning
 repository = Broncode
 cancel = Annuleren
