@@ -3570,11 +3570,7 @@ impl Application for App {
     fn view(&self) -> Element<'_, Self::Message> {
         let t = self.core().system_theme();
         let cosmic = t.cosmic();
-        let cosmic_theme::Spacing {
-            space_xxxs,
-            space_xxs,
-            ..
-        } = cosmic.spacing;
+        let cosmic_theme::Spacing { space_xxs, .. } = cosmic.spacing;
 
         // WMDE: one tab is one layout, so the grid on screen is the ACTIVE tab's.
         let Some(active_tab) = self.active_tab() else {
@@ -3588,13 +3584,11 @@ impl Application for App {
         // panes just butt together with no seam. Upstream 1.5 made the same idea configurable,
         // so the gate is its config key re-anchored on the active tab's own pane layout.
         let show_pane_borders = self.config.show_pane_borders && active_tab.panes.panes.len() > 1;
-        let pane_corner_radius: iced::border::Radius = {
-            let pad = f32::from(space_xxxs) / 2.0;
-            cosmic
-                .radius_s()
-                .map(|r| if r > 0.0 { r + pad } else { 0.0 })
-                .into()
-        };
+        // WMDE: an outlined pane is square. Its square 1px frame (pane_content below) has
+        // nothing behind it - the window body is unfilled - so upstream's rounded pane corners
+        // left the desktop showing in every corner of the split, at the seams and along the
+        // window's bottom edge.
+        let pane_corner_radius = iced::border::Radius::from(0.0);
 
         // WMDE: the grid on screen is the active tab's, so the context menu acts on that tab.
         let entity = self.tab_model.active();
