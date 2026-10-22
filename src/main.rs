@@ -3583,11 +3583,12 @@ impl Application for App {
         // surface behind the grid is the same near black as the terminal, so without this the
         // panes just butt together with no seam. Upstream 1.5 made the same idea configurable,
         // so the gate is its config key re-anchored on the active tab's own pane layout.
-        let show_pane_borders = self.config.show_pane_borders && active_tab.panes.panes.len() > 1;
-        // WMDE: an outlined pane is square. Its square 1px frame (pane_content below) has
-        // nothing behind it - the window body is unfilled - so upstream's rounded pane corners
-        // left the desktop showing in every corner of the split, at the seams and along the
-        // window's bottom edge.
+        let split = active_tab.panes.panes.len() > 1;
+        let show_pane_borders = self.config.show_pane_borders && split;
+        // WMDE: every pane of a split is square, outlined or not. Nothing is drawn behind the
+        // grid - the window body is unfilled - so upstream's rounded pane corners left the
+        // desktop showing in every corner of the split, at the seams and along the window's
+        // bottom edge. A lone pane keeps the window-matching corners of TerminalBox::draw.
         let pane_corner_radius = iced::border::Radius::from(0.0);
 
         // WMDE: the grid on screen is the active tab's, so the context menu acts on that tab.
@@ -3615,7 +3616,7 @@ impl Application for App {
                     .padding(space_xxs)
                     .sharp_corners(self.core.window.sharp_corners)
                     .show_headerbar(self.config.show_headerbar)
-                    .pane_border_radius(show_pane_borders.then_some(pane_corner_radius))
+                    .pane_border_radius(split.then_some(pane_corner_radius))
                     .border(pane_border(cosmic, t.transparent, show_pane_borders));
 
                 if self.config.focus_follow_mouse {
@@ -3890,10 +3891,10 @@ impl Application for App {
     }
 }
 
-/// Divider color painted behind the pane grid to form pane borders.
+/// Divider color of the 1px stroke around each pane of a split.
 ///
-/// When blur is active the transparent container must be used, otherwise the
-/// fill is opaque and hides the blurred desktop behind the window.
+/// Taken from the background copy that matches the blur state, so it follows the theme in
+/// both; the WMDE dark theme writes it as an opaque line in either copy.
 fn pane_divider_color(
     cosmic: &cosmic_theme::Theme,
     transparent: bool,

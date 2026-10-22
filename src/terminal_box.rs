@@ -425,10 +425,10 @@ where
         } else {
             cosmic_theme.radius_s().map(|x| x - 1.0)
         };
-        // When there's a headerbar, only round the bottom corners. Upstream 1.5 also skips
-        // this when a pane border radius is set, but WMDE draws its own square 1px outline
-        // around each pane (see the pane_content container in main.rs), so rounding the top
-        // corners too would leave a rounded terminal sitting inside a square box.
+        // When there's a headerbar, only round the bottom corners: the top edge sits under the
+        // square menu strip. Upstream 1.5 skips this when a pane border radius is set; WMDE
+        // passes a zero radius for every pane of a split (see `view` in main.rs), so the only
+        // rounded terminal left is a lone pane, and its top stays square either way.
         let border_radius: Radius = if self.show_headerbar {
             [0.0, 0.0, corner_radius[2], corner_radius[3]].into()
         } else {
