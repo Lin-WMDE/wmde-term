@@ -3940,16 +3940,17 @@ mod tests {
     }
 
     #[test]
-    fn pane_divider_is_translucent_when_blur_is_active() {
-        // The divider is painted as a full-window container behind the pane
-        // grid. With blur active it must keep alpha < 1 so the frosted
-        // backdrop still shows through instead of a flat opaque fill.
+    fn pane_divider_is_the_measured_line_with_blur_too() {
+        // WMDE: upstream asserted a translucent divider here, because it paints the divider
+        // as a fill behind the grid. Ours is a 1px stroke on the pane edge, and the WMDE dark
+        // theme writes the divider as the flat line Windows 11 measures, opaque in both the
+        // plain and the blurred copy (cosmic_theme::wmde).
         let theme = cosmic::cosmic_theme::Theme::dark_default();
-        let color = pane_divider_color(&theme, true);
-        assert!(
-            color.alpha < 1.0,
-            "expected translucent divider, got alpha {}",
-            color.alpha
+        let color: cosmic::cosmic_theme::palette::Srgba<u8> =
+            pane_divider_color(&theme, true).into_format();
+        assert_eq!(
+            (color.red, color.green, color.blue, color.alpha),
+            (0x36, 0x36, 0x38, 0xFF)
         );
     }
 
