@@ -652,7 +652,9 @@ impl App {
         terminal_id: terminal::TerminalId,
     ) -> Option<(segmented_button::Entity, pane_grid::Pane)> {
         for entity in self.tab_model.iter() {
-            let Some(tab) = self.tab(entity) else { continue };
+            let Some(tab) = self.tab(entity) else {
+                continue;
+            };
             for (pane, terminal) in tab.panes.panes.iter() {
                 if terminal.lock().unwrap().id() == terminal_id {
                     return Some((entity, *pane));
@@ -1721,10 +1723,9 @@ impl App {
                 ColorSchemeKind::Dark => self
                     .themes
                     .get(&(config::WMDE_THEME_DARK.to_string(), ColorSchemeKind::Dark)),
-                ColorSchemeKind::Light => self.themes.get(&(
-                    config::WMDE_THEME_LIGHT.to_string(),
-                    ColorSchemeKind::Light,
-                )),
+                ColorSchemeKind::Light => self
+                    .themes
+                    .get(&(config::WMDE_THEME_LIGHT.to_string(), ColorSchemeKind::Light)),
             }) {
             Some(colors) => *colors,
             None => return Err(TerminalSpawn::NoColors),
@@ -2323,10 +2324,9 @@ impl Application for App {
                         None => {
                             let name = format!("WMDE {:?}", color_scheme_kind);
                             let color_scheme = match color_scheme_kind {
-                                ColorSchemeKind::Dark => ColorScheme::from((
-                                    name.as_str(),
-                                    &terminal_theme::wmde_dark(),
-                                )),
+                                ColorSchemeKind::Dark => {
+                                    ColorScheme::from((name.as_str(), &terminal_theme::wmde_dark()))
+                                }
                                 ColorSchemeKind::Light => ColorScheme::from((
                                     name.as_str(),
                                     &terminal_theme::wmde_light(),
@@ -3251,9 +3251,10 @@ impl Application for App {
                         }
                     }
                     TermEvent::ResetTitle => {
-                        let tab_title_override = self
-                            .terminal(tab_entity, pane)
-                            .and_then(|terminal| terminal.lock().unwrap().tab_title_override.clone());
+                        let tab_title_override =
+                            self.terminal(tab_entity, pane).and_then(|terminal| {
+                                terminal.lock().unwrap().tab_title_override.clone()
+                            });
                         if self.names_the_tab(tab_entity, pane) {
                             self.tab_model.text_set(
                                 tab_entity,
@@ -3273,9 +3274,8 @@ impl Application for App {
                         // WMDE: a tab is named by its focused pane, and the window by the
                         // active tab. A shell in a background split - or a background tab -
                         // used to take over the whole window title and the taskbar entry.
-                        let has_override = self
-                            .terminal(tab_entity, pane)
-                            .is_some_and(|terminal| {
+                        let has_override =
+                            self.terminal(tab_entity, pane).is_some_and(|terminal| {
                                 terminal.lock().unwrap().tab_title_override.is_some()
                             });
                         if !has_override && self.names_the_tab(tab_entity, pane) {
@@ -3342,8 +3342,8 @@ impl Application for App {
                     self.context_page = context_page;
                     self.core.window.show_context = true;
                     if let Some(tab) = self.active_tab() {
-                    tab.unfocus_all_terminals();
-                }
+                        tab.unfocus_all_terminals();
+                    }
                 }
 
                 // Extra work to do to prepare context pages
@@ -3552,7 +3552,6 @@ impl Application for App {
             .into(),
         ]
     }
-
 
     fn view_window(&self, window_id: window::Id) -> Element<'_, Message> {
         match &self.dialog_opt {
