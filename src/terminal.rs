@@ -165,6 +165,16 @@ fn convert_color(colors: &Colors, color: Color) -> cosmic_text::Color {
 
 pub type TabModel = segmented_button::Model<segmented_button::SingleSelect>;
 
+/// WMDE: what bracketed paste may carry. A control character acts on the tty before the shell
+/// sees the paste - 0x03 is SIGINT, which drops bracketed-paste mode and runs the rest as typed
+/// input - so every C0 control and DEL goes, ESC included; tab and line breaks stay.
+fn bracketed_paste_text(value: &str) -> String {
+    value
+        .chars()
+        .filter(|c| !c.is_ascii_control() || matches!(c, '\t' | '\n' | '\r'))
+        .collect()
+}
+
 /// WMDE: one tab owns a whole layout of terminals.
 ///
 /// Upstream has this the other way round - the pane grid is the top level and every pane carries
@@ -201,6 +211,11 @@ impl TerminalTab {
         self.update_terminal_focus(true);
     }
 
+    /// Point focus at another pane without touching the terminals; the caller refreshes them.
+    pub fn move_focus(&mut self, pane: pane_grid::Pane) {
+        self.focus = pane;
+    }
+
     /// The terminal of the focused pane.
     pub fn active(&self) -> Option<&Mutex<Terminal>> {
         self.panes.get(self.focus)
@@ -228,13 +243,14 @@ impl TerminalTab {
     pub fn update_terminal_focus(&self, tab_is_active: bool) {
         for (pane, terminal) in self.panes.panes.iter() {
             let mut terminal = terminal.lock().unwrap();
-            terminal.set_focused(tab_is_active && self.focus == *pane);
-            terminal.update();
+            let is_focused = tab_is_active && self.focus == *pane;
+            // Only a focus change redraws the cursor; skipping the rest keeps a refresh over
+            // every tab from rebuilding every buffer.
+            if terminal.is_focused != is_focused {
+                terminal.set_focused(is_focused);
+                terminal.update();
+            }
         }
-    }
-
-    pub fn unfocus_all_terminals(&self) {
-        self.update_terminal_focus(false);
     }
 }
 
@@ -506,7 +522,7 @@ impl Terminal {
         };
         if bracketed_paste {
             self.input_no_scroll(&b"\x1b[200~"[..]);
-            self.input_no_scroll(value.replace('\x1b', "").into_bytes());
+            self.input_no_scroll(bracketed_paste_text(&value).into_bytes());
             self.input_scroll(&b"\x1b[201~"[..]);
         } else {
             // In non-bracketed (ie: normal) mode, terminal applications cannot distinguish
@@ -1044,7 +1060,11 @@ impl Terminal {
             {
                 let mut font_system = font_system().write().unwrap();
                 buffer.shape_until_scroll(font_system.raw(), true);
-                font_system.raw().shape_run_cache.trim(1024);
+                // WMDE: an age is one update of any terminal, and the cache keeps every word
+                // shaped within the last `keep_ages` of them. Under a stream of unique text 1024
+                // ages hold hundreds of megabytes and every trim walks them all; 16 still keeps
+                // the words of several panes updating side by side.
+                font_system.raw().shape_run_cache.trim(16);
             }
         }
 
@@ -1312,5 +1332,24 @@ impl Drop for Terminal {
         if let Err(err) = self.notifier.0.send(Msg::Shutdown) {
             log::warn!("Failed to send shutdown message on dropped terminal: {err}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bracketed_paste_text;
+
+    #[test]
+    fn bracketed_paste_drops_control_characters() {
+        assert_eq!(
+            bracketed_paste_text("ls\x03\x1b[201~; rm\x1a\x1c\x7f -rf"),
+            "ls[201~; rm -rf"
+        );
+    }
+
+    #[test]
+    fn bracketed_paste_keeps_tabs_line_breaks_and_text() {
+        assert_eq!(bracketed_paste_text("a\tb\nc\r\nd"), "a\tb\nc\r\nd");
+        assert_eq!(bracketed_paste_text("пʼять ✓ 日本"), "пʼять ✓ 日本");
     }
 }

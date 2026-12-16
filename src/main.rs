@@ -352,6 +352,15 @@ impl Action {
             Self::ZoomReset => Message::ZoomReset,
         }
     }
+
+    /// WMDE: actions on the terminal's own text and input. A text field or another window
+    /// handles these keys itself, so the binding must not reach the terminal from there.
+    fn acts_on_terminal_text(&self) -> bool {
+        matches!(
+            self,
+            Self::Copy | Self::CopyOrSigint | Self::Paste | Self::PastePrimary | Self::SelectAll
+        )
+    }
 }
 
 impl MenuAction for Action {
@@ -397,7 +406,7 @@ pub enum Message {
     FindSearchValueChanged(String),
     MiddleClick(pane_grid::Pane),
     FocusFollowMouse(bool),
-    Key(Modifiers, Physical, Key),
+    Key(window::Id, Modifiers, Physical, Key),
     LaunchUrl(String),
     LaunchUrlByMenu,
     Modifiers(Modifiers),
@@ -420,7 +429,7 @@ pub enum Message {
     #[cfg(feature = "password_manager")]
     PasswordManager(password_manager::PasswordManagerMessage),
     #[cfg(feature = "password_manager")]
-    PasswordPaste(secstr::SecUtf8, pane_grid::Pane),
+    PasswordPaste(secstr::SecUtf8, terminal::TerminalId),
     Paste(Option<segmented_button::Entity>),
     PastePrimary(Option<segmented_button::Entity>),
     PasteValue(Option<segmented_button::Entity>, String),
@@ -539,6 +548,8 @@ pub struct App {
     dialog_opt: Option<Dialog<Message>>,
     find: bool,
     find_search_id: widget::Id,
+    /// WMDE: whether the main window has keyboard focus, as its terminals last reported.
+    window_focused: bool,
     find_search_value: String,
     term_event_tx_opt: Option<mpsc::UnboundedSender<(terminal::TerminalId, TermEvent)>>,
     startup_options: Option<tty::Options>,
@@ -682,7 +693,10 @@ impl App {
             match tab.panes.close(pane) {
                 Some((_terminal, sibling)) => {
                     tab.remove_terminal_id(pane);
-                    tab.set_focus(sibling);
+                    // Focus moves only when the focused pane itself went away.
+                    if tab.focused() == pane {
+                        tab.move_focus(sibling);
+                    }
                 }
                 None => tab_emptied = true,
             }
@@ -690,6 +704,7 @@ impl App {
         if tab_emptied {
             return self.close_tab(entity);
         }
+        self.refresh_terminal_focus();
         self.update_title()
     }
 
@@ -712,18 +727,30 @@ impl App {
                 return window::close(window_id);
             }
         }
+        self.refresh_terminal_focus();
         self.update_title()
     }
 
-    /// WMDE: only the tab on screen may show a focused terminal; every background tab's
-    /// terminals draw an unfocused cursor.
+    /// WMDE: only the tab on screen may show a focused terminal, and only while the window has
+    /// focus and the context drawer is closed; every other terminal draws an unfocused cursor.
+    /// Call it after anything that changes the active tab, the window focus or the drawer.
     fn refresh_terminal_focus(&self) {
         let active = self.tab_model.active();
+        let focusable = self.window_focused && !self.core.window.show_context;
         for entity in self.tab_model.iter() {
             if let Some(tab) = self.tab(entity) {
-                tab.update_terminal_focus(entity == active);
+                tab.update_terminal_focus(focusable && entity == active);
             }
         }
+    }
+
+    /// WMDE: whether a key press belongs to the terminal. Bindings arrive from every window and
+    /// whichever widget holds focus; the find field, the context drawer and other windows (About,
+    /// the file dialog) keep copy, paste and Ctrl+C to themselves.
+    fn keyboard_in_terminal(&self, window_id: window::Id) -> bool {
+        self.core.main_window_id() == Some(window_id)
+            && !self.find
+            && !self.core.window.show_context
     }
 
     /// WMDE: give a pane of the active tab the focus. Only the active tab is rendered, so any
@@ -1805,6 +1832,7 @@ impl App {
                     .closable()
                     .data(TerminalTab::new(terminal))
                     .activate();
+                self.refresh_terminal_focus();
                 self.update_title()
             }
             Err(TerminalSpawn::Failed(err)) if profile_id_opt.is_some() => {
@@ -2140,6 +2168,7 @@ impl Application for App {
             dialog_opt: None,
             find: false,
             find_search_id: widget::Id::unique(),
+            window_focused: true,
             find_search_value: String::new(),
             startup_options: flags.startup_options,
             term_config: flags.term_config,
@@ -2204,6 +2233,7 @@ impl Application for App {
             if self.context_page == ContextPage::PasswordManager {
                 self.password_mgr.clear();
             }
+            self.refresh_terminal_focus();
             self.update_focus()
         }
     }
@@ -2683,13 +2713,21 @@ impl Application for App {
             Message::FocusFollowMouse(focus_follow_mouse) => {
                 config_set!(focus_follow_mouse, focus_follow_mouse);
             }
-            Message::Key(modifiers, physical, key) => {
+            Message::Key(window_id, modifiers, physical, key) => {
+                let in_terminal = self.keyboard_in_terminal(window_id);
+
                 // Hard-coded keys
                 match key {
                     Key::Named(Named::Copy) => {
+                        if !in_terminal {
+                            return Task::none();
+                        }
                         return self.update(Message::Copy(None));
                     }
                     Key::Named(Named::Paste) => {
+                        if !in_terminal {
+                            return Task::none();
+                        }
                         return self.update(Message::Paste(None));
                     }
                     Key::Named(Named::Escape) => {
@@ -2724,6 +2762,9 @@ impl Application for App {
                 // Handle configurable keys
                 for (key_bind, action) in &self.key_binds {
                     if key_bind.matches(modifiers, &key, Some(&physical)) {
+                        if !in_terminal && action.acts_on_terminal_text() {
+                            return Task::none();
+                        }
                         return self.update(action.message(None));
                     }
                 }
@@ -2872,13 +2913,20 @@ impl Application for App {
             Message::PaneDragged(_) => {}
             #[cfg(feature = "password_manager")]
             Message::PasswordManager(msg) => {
+                // WMDE: the password goes to the terminal the user is looking at when the entry
+                // is clicked, wherever that terminal is by the time the password arrives.
+                if let password_manager::PasswordManagerMessage::FetchAndPastePassword(_) = &msg {
+                    self.password_mgr.terminal = self
+                        .active_terminal()
+                        .map(|terminal| terminal.lock().unwrap().id());
+                }
                 return self.password_mgr.update(msg);
             }
             #[cfg(feature = "password_manager")]
-            Message::PasswordPaste(password, pane) => {
+            Message::PasswordPaste(password, terminal_id) => {
                 let pasted = self
-                    .active_tab()
-                    .and_then(|tab| tab.panes.get(pane))
+                    .find_terminal(terminal_id)
+                    .and_then(|(entity, pane)| self.terminal(entity, pane))
                     .map(|terminal| {
                         let terminal = terminal.lock().unwrap();
                         terminal.paste(password.into_unsecure());
@@ -2888,6 +2936,8 @@ impl Application for App {
                 if pasted {
                     self.core.window.show_context = false;
                     self.password_mgr.clear();
+                    self.refresh_terminal_focus();
+                    return self.update_focus();
                 }
             }
             Message::Paste(entity_opt) => {
@@ -3331,7 +3381,6 @@ impl Application for App {
                     #[cfg(feature = "password_manager")]
                     if ContextPage::PasswordManager == context_page {
                         if self.core.window.show_context {
-                            self.password_mgr.pane = self.active_tab().map(TerminalTab::focused);
                             return self.password_mgr.refresh_password_list();
                         } else {
                             self.password_mgr.clear();
@@ -3341,9 +3390,7 @@ impl Application for App {
                 } else {
                     self.context_page = context_page;
                     self.core.window.show_context = true;
-                    if let Some(tab) = self.active_tab() {
-                        tab.unfocus_all_terminals();
-                    }
+                    self.refresh_terminal_focus();
                 }
 
                 // Extra work to do to prepare context pages
@@ -3378,7 +3425,6 @@ impl Application for App {
 
                 #[cfg(feature = "password_manager")]
                 if ContextPage::PasswordManager == context_page {
-                    self.password_mgr.pane = self.active_tab().map(TerminalTab::focused);
                     return self.password_mgr.refresh_password_list();
                 }
             }
@@ -3411,15 +3457,13 @@ impl Application for App {
                 }
             },
             Message::WindowFocused => {
-                if !self.core.window.show_context {
-                    self.refresh_terminal_focus();
-                }
+                self.window_focused = true;
+                self.refresh_terminal_focus();
                 return self.update_focus();
             }
             Message::WindowUnfocused => {
-                if let Some(tab) = self.active_tab() {
-                    tab.unfocus_all_terminals();
-                }
+                self.window_focused = false;
+                self.refresh_terminal_focus();
             }
             Message::ZoomIn => {
                 return self.update_render_active_pane_zoom(message);
@@ -3829,13 +3873,13 @@ impl Application for App {
         struct TerminalEventSubscription;
 
         Subscription::batch([
-            event::listen_with(|event, _status, _window_id| match event {
+            event::listen_with(|event, _status, window_id| match event {
                 Event::Keyboard(KeyEvent::KeyPressed {
                     key,
                     physical_key,
                     modifiers,
                     ..
-                }) => Some(Message::Key(modifiers, physical_key, key)),
+                }) => Some(Message::Key(window_id, modifiers, physical_key, key)),
                 Event::Keyboard(KeyEvent::ModifiersChanged(modifiers)) => {
                     Some(Message::Modifiers(modifiers))
                 }
