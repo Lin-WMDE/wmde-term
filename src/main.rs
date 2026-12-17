@@ -2297,9 +2297,11 @@ impl Application for App {
                 } && self.dialog_opt.is_none()
                 {
                     let (dialog, command) = Dialog::new(
-                        DialogSettings::new().kind(DialogKind::SaveFile {
-                            filename: format!("{}.ron", color_scheme_name),
-                        }),
+                        DialogSettings::new()
+                            .kind(DialogKind::SaveFile {
+                                filename: format!("{}.ron", color_scheme_name),
+                            })
+                            .parent(self.core.main_window_id()),
                         |msg| Message::DialogMessage(Box::new(msg)),
                         move |result| {
                             Message::ColorSchemeExportResult(
@@ -2396,7 +2398,9 @@ impl Application for App {
                 if self.dialog_opt.is_none() {
                     self.color_scheme_errors.clear();
                     let (dialog, command) = Dialog::new(
-                        DialogSettings::new().kind(DialogKind::OpenMultipleFiles),
+                        DialogSettings::new()
+                            .kind(DialogKind::OpenMultipleFiles)
+                            .parent(self.core.main_window_id()),
                         |msg| Message::DialogMessage(Box::new(msg)),
                         move |result| Message::ColorSchemeImportResult(color_scheme_kind, result),
                     );
