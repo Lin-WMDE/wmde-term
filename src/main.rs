@@ -353,8 +353,8 @@ impl Action {
         }
     }
 
-    /// WMDE: actions on the terminal's own text and input. A text field or another window
-    /// handles these keys itself, so the binding must not reach the terminal from there.
+    /// WMDE: actions on the terminal's own text and input. The find field and the context
+    /// drawer handle these keys themselves, so the binding must not reach the terminal from there.
     fn acts_on_terminal_text(&self) -> bool {
         matches!(
             self,
@@ -744,9 +744,9 @@ impl App {
         }
     }
 
-    /// WMDE: whether a key press belongs to the terminal. Bindings arrive from every window and
-    /// whichever widget holds focus; the find field, the context drawer and other windows (About,
-    /// the file dialog) keep copy, paste and Ctrl+C to themselves.
+    /// WMDE: whether a key press belongs to the terminal text. Other windows never get this far
+    /// (see `Message::Key`); in the terminal window the find field and the context drawer keep
+    /// copy, paste and Ctrl+C to themselves.
     fn keyboard_in_terminal(&self, window_id: window::Id) -> bool {
         self.core.main_window_id() == Some(window_id)
             && !self.find
@@ -2718,6 +2718,13 @@ impl Application for App {
                 config_set!(focus_follow_mouse, focus_follow_mouse);
             }
             Message::Key(window_id, modifiers, physical, key) => {
+                // WMDE: bindings belong to the terminal window only. Keys pressed in About, the
+                // file dialog or a menu popup arrive here too and must not open tabs, zoom or
+                // copy in the window behind them. New windows are new processes, so the main
+                // window is the only terminal window of a process.
+                if self.core.main_window_id() != Some(window_id) {
+                    return Task::none();
+                }
                 let in_terminal = self.keyboard_in_terminal(window_id);
 
                 // Hard-coded keys
