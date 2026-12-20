@@ -54,6 +54,8 @@ package() {
   install -Dm644 "res/app-shortcuts/$appid.ron" \
     "$pkgdir/usr/share/wmde/app-shortcuts/$appid.ron"
   install -Dm644 "res/$appid.metainfo.xml" "$pkgdir/usr/share/metainfo/$appid.metainfo.xml"
+  # Color schemes the terminal lists as built-ins next to its two compiled-in ones.
+  install -Dm644 -t "$pkgdir/usr/share/wmde-term/color-schemes" color-schemes/*.ron
   # App icons (all sizes) for the icon theme lookup.
   for icon in res/icons/hicolor/*/apps/"$appid".svg; do
     local size

@@ -3,7 +3,7 @@ use alacritty_terminal::{
     vte::ansi::{NamedColor, Rgb},
 };
 use hex_color::HexColor;
-use std::{collections::HashMap, fs};
+use std::{collections::HashMap, fs, io, path::Path, sync::OnceLock};
 
 use crate::config::{
     WMDE_THEME_DARK, WMDE_THEME_LIGHT, ColorScheme, ColorSchemeAnsi, ColorSchemeKind,
@@ -252,7 +252,82 @@ pub fn terminal_themes() -> HashMap<(String, ColorSchemeKind), Colors> {
         (WMDE_THEME_LIGHT.to_string(), ColorSchemeKind::Light),
         wmde_light(),
     );
+    for (name, color_scheme_kind, colors) in system_color_schemes() {
+        // The package also ships the two compiled-in schemes as files; the code keeps them.
+        if themes.keys().any(|(builtin, _)| builtin == name) {
+            continue;
+        }
+        themes.insert((name.clone(), *color_scheme_kind), *colors);
+    }
     themes
+}
+
+// WMDE: color schemes installed by the package. They are built-ins like the two above: listed
+// in the settings without an import and not editable there. A scheme the user imports under the
+// same name replaces one of them (see `App::update_color_schemes`).
+const SYSTEM_COLOR_SCHEMES_DIR: &str = "/usr/share/wmde-term/color-schemes";
+
+fn system_color_schemes() -> &'static [(String, ColorSchemeKind, Colors)] {
+    static SCHEMES: OnceLock<Vec<(String, ColorSchemeKind, Colors)>> = OnceLock::new();
+    SCHEMES.get_or_init(|| load_color_schemes(Path::new(SYSTEM_COLOR_SCHEMES_DIR)))
+}
+
+fn load_color_schemes(dir: &Path) -> Vec<(String, ColorSchemeKind, Colors)> {
+    let entries = match fs::read_dir(dir) {
+        Ok(ok) => ok,
+        Err(err) => {
+            if err.kind() != io::ErrorKind::NotFound {
+                log::warn!("failed to read {dir:?}: {err}");
+            }
+            return Vec::new();
+        }
+    };
+    let mut paths: Vec<_> = entries
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+        .collect();
+    // Two files with one name: the first in path order wins, whatever order the dir lists.
+    paths.sort();
+
+    let mut schemes: Vec<(String, ColorSchemeKind, Colors)> = Vec::with_capacity(paths.len());
+    for path in paths {
+        let color_scheme = match fs::read_to_string(&path)
+            .map_err(|err| err.to_string())
+            .and_then(|ron| ron::from_str::<ColorScheme>(&ron).map_err(|err| err.to_string()))
+        {
+            Ok(ok) => ok,
+            Err(err) => {
+                log::warn!("failed to load color scheme {path:?}: {err}");
+                continue;
+            }
+        };
+        if schemes.iter().any(|(name, ..)| *name == color_scheme.name) {
+            continue;
+        }
+        let color_scheme_kind = color_scheme_kind(&color_scheme);
+        let colors = Colors::from(&color_scheme);
+        schemes.push((color_scheme.name, color_scheme_kind, colors));
+    }
+    schemes
+}
+
+// The files do not say whether a scheme is dark or light: judge by the background, or by the
+// foreground when the scheme keeps the window background.
+fn color_scheme_kind(color_scheme: &ColorScheme) -> ColorSchemeKind {
+    let luma = |color: HexColor| {
+        (0.2126 * f32::from(color.r) + 0.7152 * f32::from(color.g) + 0.0722 * f32::from(color.b))
+            / 255.0
+    };
+    let dark = match (color_scheme.background, color_scheme.foreground) {
+        (Some(background), _) => luma(background) < 0.5,
+        (None, Some(foreground)) => luma(foreground) >= 0.5,
+        (None, None) => true,
+    };
+    if dark {
+        ColorSchemeKind::Dark
+    } else {
+        ColorSchemeKind::Light
+    }
 }
 
 // Helper function to export builtin themes to theme files
@@ -284,6 +359,28 @@ pub fn export() {
             }
             Err(err) => {
                 log::error!("failed to esport {path:?}: {err}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Every scheme the package installs must load, and land on the side its name says.
+    #[test]
+    fn shipped_color_schemes_load_and_sort_by_kind() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("color-schemes");
+        let files = fs::read_dir(&dir).unwrap().count();
+        let schemes = load_color_schemes(&dir);
+        assert_eq!(schemes.len(), files);
+        for (name, color_scheme_kind, _) in &schemes {
+            if name.contains("Dark") || name.contains("Vivendi") {
+                assert_eq!(*color_scheme_kind, ColorSchemeKind::Dark, "{name}");
+            }
+            if name.contains("Light") || name.contains("Operandi") || name.contains("Dawn") {
+                assert_eq!(*color_scheme_kind, ColorSchemeKind::Light, "{name}");
             }
         }
     }
