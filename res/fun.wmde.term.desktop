@@ -12,6 +12,11 @@ Categories=System;TerminalEmulator;
 Keywords=Command;Shell;Terminal;CLI;WMDE;
 Keywords[uk]=Команда;Оболонка;Термінал;Інтерфейс;CLI;WMDE;
 Actions=new-window;
+# xdg-terminal-exec: how to pass a command and a working directory. The keys for the title,
+# the app id and holding the window are absent because wmde-term has no such arguments.
+# The directory is a separate word, so its key must not end with "=".
+X-TerminalArgExec=-e
+X-TerminalArgDir=--working-directory
 
 [Desktop Action new-window]
 Name=New Window
