@@ -10,11 +10,11 @@ use cosmic::widget::menu::key_bind::KeyBind;
 use cosmic::widget::segmented_button::{InsertPosition, ReorderEvent};
 use cosmic::{
     Application, ApplicationExt, Element, action,
-    app::{Core, Settings, Task, context_drawer},
+    app::{Core, Settings, Task, WindowType, context_drawer},
     cosmic_config::{self, ConfigSet, CosmicConfigEntry},
     cosmic_theme, executor,
     iced::{
-        self, Alignment, Color, Event, Length, Limits, Padding, Subscription,
+        self, Alignment, Color, Event, Length, Padding, Size, Subscription,
         advanced::graphics::text::font_system,
         clipboard, event,
         futures::SinkExt,
@@ -206,7 +206,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Set settings
     let mut settings = Settings::default();
     settings = settings.theme(config.app_theme.theme());
-    settings = settings.size_limits(Limits::NONE.min_width(360.0).min_height(180.0));
+    settings = settings.window_type(WindowType::tabs(
+        Size::new(1024.0, 768.0),
+        Size::new(360.0, 180.0),
+    ));
 
     // Flags
     let flags = Flags {
@@ -2022,7 +2025,6 @@ impl Application for App {
     fn init(mut core: Core, flags: Self::Flags) -> (Self, Task<Self::Message>) {
         core.window.content_container = false;
         core.window.show_headerbar = flags.config.show_headerbar;
-        core.window.title_bar = cosmic::app::TitleBar::Tabs;
 
         // Update font name from config
         {
