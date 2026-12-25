@@ -158,7 +158,7 @@ pub fn menu_bar<'a>(
 
     responsive_menu_bar()
         .item_height(ItemHeight::Dynamic(20))
-        // WMDE: a limit, the menus are as wide as their longest item. Under 375 the uk
+        // WMDE: a limit, the menus are as wide as their longest item. Under 378 the uk
         // "move tab" items ellipsize their Ctrl + Shift + PageUp/PageDown shortcuts.
         .item_width(ItemWidth::Uniform(400))
         .spacing(4.0)
