@@ -110,8 +110,7 @@ split-vertical = Розділити вертикально
 pane-toggle-maximize = Розгорнути або відновити панель
 menu-color-schemes = Кольорові схеми...
 menu-settings = Налаштування...
-menu-about = Про Термінал...
-repository = Сховище
+repository = Репозиторій
 support = Підтримка
 clear-scrollback = Очистити прокрутку
 menu-password-manager = Паролі...
@@ -158,3 +157,9 @@ show-pane-borders = Показувати межі панелей
 window-header = Заголовок вікна
 move-tab-left = Перемістити вкладку ліворуч
 move-tab-right = Перемістити вкладку праворуч
+
+## Help
+
+menu-help = Довідка
+report-problem = Повідомити про помилку
+about = Про програму

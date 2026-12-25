@@ -82,6 +82,10 @@ mod dnd;
 
 use clap_lex::RawArgs;
 
+const REPOSITORY_URL: &str = "https://github.com/Lin-WMDE/wmde-term";
+// WMDE: one tracker for the whole desktop
+const ISSUES_URL: &str = "https://github.com/Lin-WMDE/wmde-desktop/issues";
+
 static ICON_CACHE: LazyLock<Mutex<IconCache>> = LazyLock::new(|| Mutex::new(IconCache::new()));
 
 pub fn icon_cache_get(name: &'static str, size: u16) -> widget::icon::Icon {
@@ -282,6 +286,8 @@ pub enum Action {
     PastePrimary,
     ProfileOpen(ProfileId),
     Profiles,
+    ReportProblem,
+    Repository,
     SelectAll,
     Settings,
     #[cfg(feature = "password_manager")]
@@ -339,6 +345,8 @@ impl Action {
             Self::PastePrimary => Message::PastePrimary(entity_opt),
             Self::ProfileOpen(profile_id) => Message::ProfileOpen(*profile_id),
             Self::Profiles => Message::ToggleContextPage(ContextPage::Profiles),
+            Self::ReportProblem => Message::LaunchUrl(ISSUES_URL.to_string()),
+            Self::Repository => Message::LaunchUrl(REPOSITORY_URL.to_string()),
             Self::SelectAll => Message::SelectAll(entity_opt),
             Self::Settings => Message::ToggleContextPage(ContextPage::Settings),
             Self::ShowHeaderBar(show_headerbar) => Message::ShowHeaderBar(*show_headerbar),
@@ -2148,11 +2156,8 @@ impl Application for App {
             .license_url("https://spdx.org/licenses/GPL-3.0-only")
             .developers([("System76", "info@system76.com")])
             .links([
-                (fl!("repository"), "https://github.com/Lin-WMDE/wmde-term"),
-                (
-                    fl!("support"),
-                    "https://github.com/Lin-WMDE/wmde-term/issues",
-                ),
+                (fl!("repository"), REPOSITORY_URL),
+                (fl!("support"), ISSUES_URL),
             ]);
 
         let key_binds = key_binds(&flags.shortcuts_config);

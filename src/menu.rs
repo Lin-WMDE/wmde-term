@@ -236,8 +236,16 @@ pub fn menu_bar<'a>(
                             None,
                             Action::PasswordManager,
                         ),
+                    ],
+                ),
+                // WMDE: the same Help menu in every application of the desktop
+                (
+                    fl!("menu-help"),
+                    vec![
+                        MenuItem::Button(fl!("repository"), None, Action::Repository),
+                        MenuItem::Button(fl!("report-problem"), None, Action::ReportProblem),
                         MenuItem::Divider,
-                        MenuItem::Button(fl!("menu-about"), None, Action::About),
+                        MenuItem::Button(fl!("about"), None, Action::About),
                     ],
                 ),
             ],
