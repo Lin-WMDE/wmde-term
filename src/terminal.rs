@@ -21,7 +21,8 @@ use cosmic::{
     widget::{pane_grid, segmented_button},
 };
 use cosmic_text::{
-    Attrs, AttrsList, Buffer, BufferLine, CacheKeyFlags, Family, LineEnding, Shaping, Weight, Wrap,
+    Attrs, AttrsList, AttrsOwned, Buffer, BufferLine, CacheKeyFlags, Family, LineEnding, Shaping,
+    Weight, Wrap,
 };
 use indexmap::IndexSet;
 use std::{
@@ -60,6 +61,86 @@ fn url_regex_search() -> RegexSearch {
     let url_regex = "(ipfs:|ipns:|magnet:|mailto:|gemini://|gopher://|https://|http://|news:|file:|git://|ssh:|ftp://)\
                          [^\u{0000}-\u{001F}\u{007F}-\u{009F}<>\"\\s{-}\\^⟨⟩`]+";
     RegexSearch::new(url_regex).unwrap()
+}
+
+/// WMDE: the text of one grid cell within its row, a byte range. A wide one takes two columns.
+#[derive(Clone, Copy, Debug)]
+struct Cell {
+    start: usize,
+    end: usize,
+    wide: bool,
+}
+
+fn has_wide_cell(cells: &[Cell]) -> bool {
+    cells.iter().any(|cell| cell.wide)
+}
+
+/// WMDE: carries the spacing `space_wide_cells` found for the row over to its next update, so
+/// that an unchanged row compares equal and is not shaped again.
+fn keep_wide_spacing(line: &BufferLine, text: &str, attrs_list: &mut AttrsList, cells: &[Cell]) {
+    if line.text() != text {
+        return;
+    }
+    for cell in cells.iter().filter(|cell| cell.wide) {
+        if let Some(spacing) = line.attrs_list().get_span(cell.start).letter_spacing_opt {
+            set_spacing(attrs_list, cell, spacing.0);
+        }
+    }
+}
+
+fn set_spacing(attrs_list: &mut AttrsList, cell: &Cell, spacing: f32) {
+    let attrs = AttrsOwned::new(&attrs_list.get_span(cell.start).letter_spacing(spacing));
+    attrs_list.add_span(cell.start..cell.end, &attrs.as_attrs());
+}
+
+/// WMDE: makes every wide character of a laid out row as wide as the columns it takes. Its own
+/// width is up to the font it came from: an ideograph is a little narrower than two columns, and
+/// the box drawn in place of a missing one is as narrow as a single column, so the rest of the
+/// row moved to the left. Returns whether the row has to be laid out again.
+fn space_wide_cells(
+    line: &mut BufferLine,
+    cells: &[Cell],
+    cell_width: f32,
+    font_size: f32,
+) -> bool {
+    let Some(layout) = line.layout_opt().and_then(|layout| layout.first()) else {
+        return false;
+    };
+    // cosmic-text rounds the width of every glyph to a multiple of this.
+    let step = cell_width / font_size;
+
+    let mut spacings = Vec::new();
+    for glyphs in layout.glyphs.chunk_by(|a, b| a.start == b.start) {
+        // Several cells can share one glyph: the parts of a joined emoji.
+        let glyph = &glyphs[0];
+        let first = cells.partition_point(|cell| cell.start < glyph.start);
+        let last = cells.partition_point(|cell| cell.start < glyph.end);
+        let Some(cells) = cells.get(first..last).filter(|cells| has_wide_cell(cells)) else {
+            continue;
+        };
+        let columns: u16 = cells.iter().map(|cell| 1 + u16::from(cell.wide)).sum();
+        let missing =
+            f32::from(columns) * cell_width - glyphs.iter().map(|glyph| glyph.w).sum::<f32>();
+        let count = glyphs.len() as f32;
+        // Less than half a step cannot be corrected.
+        if missing.abs() > step * count * 0.51 {
+            spacings.push((cells[0], missing / count / glyph.font_size));
+        }
+    }
+    if spacings.is_empty() {
+        return false;
+    }
+
+    let mut attrs_list = line.attrs_list().clone();
+    for (cell, spacing) in spacings {
+        let old = attrs_list.get_span(cell.start).letter_spacing_opt;
+        set_spacing(
+            &mut attrs_list,
+            &cell,
+            old.map_or(0.0, |old| old.0) + spacing,
+        );
+    }
+    line.set_attrs_list(attrs_list)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -849,6 +930,9 @@ impl Terminal {
             let mut last_point = None;
             let mut text = String::from(LRI);
             let mut attrs_list = AttrsList::new(&self.default_attrs);
+            // WMDE: the cells of the row being built, and the finished rows with wide characters.
+            let mut cells = Vec::new();
+            let mut wide_rows = Vec::new();
             {
                 let mut term = self.term.lock();
                 //TODO: use damage?
@@ -881,6 +965,15 @@ impl Terminal {
                             buffer.set_redraw(true);
                         }
 
+                        if has_wide_cell(&cells) {
+                            keep_wide_spacing(
+                                &buffer.lines[line_i],
+                                &text,
+                                &mut attrs_list,
+                                &cells,
+                            );
+                            wide_rows.push((line_i, mem::take(&mut cells)));
+                        }
                         if buffer.lines[line_i].set_text(
                             text.clone(),
                             LineEnding::default(),
@@ -890,6 +983,7 @@ impl Terminal {
                         }
                         line_i += 1;
 
+                        cells.clear();
                         text.clear();
                         text.push(LRI);
                         attrs_list.clear_spans();
@@ -914,6 +1008,11 @@ impl Terminal {
                         }
                     }
                     let end = text.len();
+                    cells.push(Cell {
+                        start,
+                        end,
+                        wide: indexed.cell.flags.contains(Flags::WIDE_CHAR),
+                    });
 
                     let mut attrs = self.default_attrs.clone();
 
@@ -1058,6 +1157,10 @@ impl Terminal {
                 buffer.set_redraw(true);
             }
 
+            if has_wide_cell(&cells) {
+                keep_wide_spacing(&buffer.lines[line_i], &text, &mut attrs_list, &cells);
+                wide_rows.push((line_i, cells));
+            }
             if buffer.lines[line_i].set_text(text, LineEnding::default(), attrs_list) {
                 buffer.set_redraw(true);
             }
@@ -1072,6 +1175,19 @@ impl Terminal {
             {
                 let mut font_system = font_system().write().unwrap();
                 buffer.shape_until_scroll(font_system.raw(), true);
+                let font_size = buffer.metrics().font_size;
+                let mut respaced = false;
+                for (line_i, cells) in &wide_rows {
+                    respaced |= space_wide_cells(
+                        &mut buffer.lines[*line_i],
+                        cells,
+                        self.size.cell_width,
+                        font_size,
+                    );
+                }
+                if respaced {
+                    buffer.shape_until_scroll(font_system.raw(), true);
+                }
                 // WMDE: an age is one update of any terminal, and the cache keeps every word
                 // shaped within the last `keep_ages` of them. Under a stream of unique text 1024
                 // ages hold hundreds of megabytes and every trim walks them all; 16 still keeps
@@ -1349,7 +1465,88 @@ impl Drop for Terminal {
 
 #[cfg(test)]
 mod tests {
-    use super::bracketed_paste_text;
+    use super::{Cell, bracketed_paste_text, keep_wide_spacing, space_wide_cells};
+    use cosmic_text::{
+        Attrs, AttrsList, Buffer, BufferLine, Family, FontSystem, LineEnding, Metrics, Shaping,
+        Wrap,
+    };
+
+    /// Lays out a row the way `Terminal::update` does. Returns the width of a column, the x of
+    /// the last glyph, and the row.
+    fn lay_out(
+        font_system: &mut FontSystem,
+        font_size: f32,
+        row: &[(&str, bool)],
+    ) -> (f32, f32, BufferLine) {
+        let attrs = Attrs::new().family(Family::Monospace);
+        let mut buffer = Buffer::new_empty(Metrics::new(font_size, (font_size * 1.4).ceil()));
+        buffer.set_wrap(Wrap::None);
+        buffer.set_text(" ", &attrs, Shaping::Advanced, None);
+        let cell_width = buffer.line_layout(font_system, 0).unwrap()[0].w;
+        buffer.set_monospace_width(Some(cell_width));
+
+        let mut text = String::from('\u{2066}');
+        let mut cells = Vec::new();
+        for (part, wide) in row {
+            let start = text.len();
+            text.push_str(part);
+            cells.push(Cell {
+                start,
+                end: text.len(),
+                wide: *wide,
+            });
+        }
+        let mut attrs_list = AttrsList::new(&attrs);
+        buffer.lines[0].set_text(&text, LineEnding::default(), attrs_list.clone());
+        buffer.shape_until_scroll(font_system, true);
+        let line = &mut buffer.lines[0];
+        if space_wide_cells(line, &cells, cell_width, font_size) {
+            buffer.shape_until_scroll(font_system, true);
+        }
+
+        // The row is settled: the next update neither changes it nor lays it out again.
+        let line = &mut buffer.lines[0];
+        assert!(!space_wide_cells(line, &cells, cell_width, font_size));
+        keep_wide_spacing(line, &text, &mut attrs_list, &cells);
+        assert!(!line.set_text(&text, LineEnding::default(), attrs_list));
+
+        let x = line.layout_opt().unwrap()[0].glyphs.last().unwrap().x;
+        (cell_width, x, line.clone())
+    }
+
+    #[test]
+    fn a_wide_character_takes_two_columns() {
+        let mut font_system = FontSystem::new();
+        // An ideograph, a Tangut one for a system without CJK fonts, an emoji, and a joined one.
+        for (wide, columns) in [
+            (&["\u{6f22}"][..], 2.0),
+            (&["\u{6f22}", "\u{5b57}"][..], 4.0),
+            (&["\u{17000}"][..], 2.0),
+            (&["\u{1f600}"][..], 2.0),
+            (&["\u{1f468}\u{200d}", "\u{1f469}"][..], 4.0),
+        ] {
+            let mut row = vec![("|", false)];
+            row.extend(wide.iter().map(|part| (*part, true)));
+            row.push(("|", false));
+            for font_size in [12.0, 14.0, 17.0] {
+                let (cell_width, x, _) = lay_out(&mut font_system, font_size, &row);
+                let expected = (1.0 + columns) * cell_width;
+                // Within a pixel: the glyphs of a joined emoji share the spacing evenly, and
+                // each is rounded.
+                assert!(
+                    (x - expected).abs() < 1.0,
+                    "{wide:?} at {font_size}: {x}, not {expected}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_row_without_wide_characters_is_left_alone() {
+        let mut font_system = FontSystem::new();
+        let (_, _, line) = lay_out(&mut font_system, 14.0, &[("a", false), ("b", false)]);
+        assert_eq!(line.attrs_list().spans_iter().count(), 0);
+    }
 
     #[test]
     fn bracketed_paste_drops_control_characters() {
