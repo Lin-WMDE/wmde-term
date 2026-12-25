@@ -41,6 +41,7 @@ pub use alacritty_terminal::grid::Scroll as TerminalScroll;
 
 use crate::{
     config::{ColorSchemeKind, Config as AppConfig, ProfileId},
+    fl,
     menu::MenuState,
     mouse_reporter::MouseReporter,
 };
@@ -289,6 +290,8 @@ pub struct Terminal {
     pub needs_update: bool,
     pub profile_id_opt: Option<ProfileId>,
     pub tab_title_override: Option<String>,
+    /// WMDE: the program given to `-e`, which names the tab until it sets a title of its own.
+    pub program_name: Option<String>,
     pub term: Arc<FairMutex<Term<EventProxy>>>,
     pub url_regex_search: RegexSearch,
     pub regex_matches: Vec<alacritty_terminal::term::search::Match>,
@@ -408,6 +411,7 @@ impl Terminal {
             shell_pid,
             size,
             tab_title_override,
+            program_name: None,
             term,
             use_bright_bold,
             zoom_adj: Default::default(),
@@ -419,6 +423,14 @@ impl Terminal {
     /// WMDE: this terminal's stable identity, used to route its events.
     pub fn id(&self) -> TerminalId {
         self.id
+    }
+
+    /// WMDE: the name of the tab while the program in it has set no title.
+    pub fn default_title(&self) -> String {
+        self.tab_title_override
+            .clone()
+            .or_else(|| self.program_name.clone())
+            .unwrap_or_else(|| fl!("new-terminal"))
     }
 
     pub fn buffer_weak(&self) -> Weak<Buffer> {

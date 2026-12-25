@@ -38,7 +38,7 @@ use std::{
     error::Error,
     fs,
     io::{self, IsTerminal},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process,
     rc::Rc,
     sync::{LazyLock, Mutex, atomic::Ordering},
@@ -184,6 +184,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let shortcuts_config = shortcuts::shortcuts_config(config.shortcuts_custom.clone());
 
+    let startup_program = shell_program_opt.as_deref().map(program_name);
     let shell = shell_program_opt.map(|shell_program| tty::Shell::new(shell_program, shell_args));
     let startup_options = Some(tty::Options {
         shell,
@@ -217,6 +218,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         config,
         shortcuts_config,
         startup_options,
+        startup_program,
         term_config,
     };
 
@@ -224,6 +226,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     cosmic::app::run::<App>(settings, flags)?;
 
     Ok(())
+}
+
+// WMDE: the name of the program given to `-e`, without its directory.
+fn program_name(program: &str) -> String {
+    Path::new(program).file_name().map_or_else(
+        || program.to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
 }
 
 fn print_help() {
@@ -245,6 +255,7 @@ pub struct Flags {
     config: Config,
     shortcuts_config: shortcuts::ShortcutsConfig,
     startup_options: Option<tty::Options>,
+    startup_program: Option<String>,
     term_config: term::Config,
 }
 
@@ -556,6 +567,7 @@ pub struct App {
     find_search_value: String,
     term_event_tx_opt: Option<mpsc::UnboundedSender<(terminal::TerminalId, TermEvent)>>,
     startup_options: Option<tty::Options>,
+    startup_program: Option<String>,
     term_config: term::Config,
     color_scheme_errors: Vec<String>,
     color_scheme_expanded: Option<(ColorSchemeKind, Option<ColorSchemeId>)>,
@@ -1741,7 +1753,7 @@ impl App {
         &mut self,
         profile_id_opt: Option<ProfileId>,
         inherit_working_directory: bool,
-    ) -> Result<(Terminal, Option<String>), TerminalSpawn> {
+    ) -> Result<Terminal, TerminalSpawn> {
         let Some(term_event_tx) = self.term_event_tx_opt.clone() else {
             return Err(TerminalSpawn::NoChannel);
         };
@@ -1765,6 +1777,7 @@ impl App {
             .then(|| self.active_terminal_working_directory())
             .flatten();
 
+        let program_name = self.startup_program.take();
         let (options, tab_title_override) = if let Some(profile) =
             profile_id_opt.and_then(|profile_id| self.config.profiles.get(&profile_id))
         {
@@ -1811,11 +1824,12 @@ impl App {
             &self.config,
             colors,
             profile_id_opt,
-            tab_title_override.clone(),
+            tab_title_override,
         ) {
             Ok(mut terminal) => {
+                terminal.program_name = program_name;
                 terminal.set_config(&self.config, color_scheme_kind, &self.themes);
-                Ok((terminal, tab_title_override))
+                Ok(terminal)
             }
             Err(err) => Err(TerminalSpawn::Failed(err)),
         }
@@ -1828,10 +1842,10 @@ impl App {
         inherit_working_directory: bool,
     ) -> Task<Message> {
         match self.build_terminal(profile_id_opt, inherit_working_directory) {
-            Ok((terminal, tab_title_override)) => {
+            Ok(terminal) => {
                 self.tab_model
                     .insert()
-                    .text(tab_title_override.unwrap_or_else(|| fl!("new-terminal")))
+                    .text(terminal.default_title())
                     .closable()
                     .data(TerminalTab::new(terminal))
                     .activate();
@@ -1857,7 +1871,7 @@ impl App {
 
     // WMDE: splitting divides the CURRENT tab; every other tab keeps its own layout.
     fn split_active_tab(&mut self, axis: pane_grid::Axis) -> Task<Message> {
-        let (terminal, _) = match self.build_terminal(self.get_default_profile(), false) {
+        let terminal = match self.build_terminal(self.get_default_profile(), false) {
             Ok(created) => created,
             Err(err) => {
                 log::error!("failed to open terminal for a split: {}", err);
@@ -2173,6 +2187,7 @@ impl Application for App {
             window_focused: true,
             find_search_value: String::new(),
             startup_options: flags.startup_options,
+            startup_program: flags.startup_program,
             term_config: flags.term_config,
             term_event_tx_opt: None,
             color_scheme_errors: Vec::new(),
@@ -3314,15 +3329,13 @@ impl Application for App {
                         }
                     }
                     TermEvent::ResetTitle => {
-                        let tab_title_override =
-                            self.terminal(tab_entity, pane).and_then(|terminal| {
-                                terminal.lock().unwrap().tab_title_override.clone()
-                            });
-                        if self.names_the_tab(tab_entity, pane) {
-                            self.tab_model.text_set(
-                                tab_entity,
-                                tab_title_override.unwrap_or_else(|| fl!("new-terminal")),
-                            );
+                        let default_title = self
+                            .terminal(tab_entity, pane)
+                            .map(|terminal| terminal.lock().unwrap().default_title());
+                        if self.names_the_tab(tab_entity, pane)
+                            && let Some(default_title) = default_title
+                        {
+                            self.tab_model.text_set(tab_entity, default_title);
                         }
                         return self.update_title();
                     }
@@ -3969,7 +3982,15 @@ fn pane_border(cosmic: &cosmic_theme::Theme, transparent: bool, show: bool) -> i
 
 #[cfg(test)]
 mod tests {
-    use super::{pane_border, pane_divider_color};
+    use super::{pane_border, pane_divider_color, program_name};
+
+    #[test]
+    fn a_program_is_named_without_its_directory() {
+        assert_eq!(program_name("htop"), "htop");
+        assert_eq!(program_name("/usr/bin/htop"), "htop");
+        assert_eq!(program_name("./build.sh"), "build.sh");
+        assert_eq!(program_name("/"), "/");
+    }
 
     #[test]
     fn pane_border_is_drawn_only_when_enabled() {
