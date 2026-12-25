@@ -3709,7 +3709,7 @@ impl Application for App {
                         menu::context_menu(&self.config, &self.key_binds, entity, link)
                     }),
                 )
-                .item_width(widget::menu::ItemWidth::Uniform(360))
+                .item_width(widget::menu::ItemWidth::Uniform(400))
                 .on_close(Message::TabContextMenu(pane, None))
                 .on_surface_action(Message::Surface);
                 if let Some(window_id) = self.core.main_window_id() {

@@ -158,9 +158,9 @@ pub fn menu_bar<'a>(
 
     responsive_menu_bar()
         .item_height(ItemHeight::Dynamic(20))
-        // WMDE: 360 like the context menu and the Files menus; at 320 the uk
-        // "move tab" items ellipsized their Ctrl + Shift + PageUp/PageDown shortcuts.
-        .item_width(ItemWidth::Uniform(360))
+        // WMDE: a limit, the menus are as wide as their longest item. Under 375 the uk
+        // "move tab" items ellipsize their Ctrl + Shift + PageUp/PageDown shortcuts.
+        .item_width(ItemWidth::Uniform(400))
         .spacing(4.0)
         .into_element(
             core,
